@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Mesurer avec des fractions</title>
+<meta name="claude:search" content="Application de mathématiques pour l’école : on mesure une longueur en reportant des unités fractionnaires (demi, tiers, quart, cinquième…) à partir d’une unité u. Elle permet de combiner des fractions de dénominateurs différents (1/2 + 1/3…) et affiche la fraction obtenue, la décomposition en entier et fraction, et dit si la mesure est trop courte, trop longue ou exacte. Proche d’un outil de bandes-unités.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#fbfaf6;--fg:#1f2430;--mut:#5d6575;--card:#fff;--line:#d9d6cc;--u:#f2b84b;--t:#4f8fd9;--p:#5fb37c;--ok:#237a44;--ko:#b3402f;--acc:#2f5fb0}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#171a21;--fg:#eceae3;--mut:#a3a9b6;--card:#20242d;--line:#3a4050;--u:#d79d2f;--t:#5b9be6;--p:#4fa36d;--ok:#6fd098;--ko:#f08a79;--acc:#8fb4f0}}
+:root[data-theme="dark"]{--bg:#171a21;--fg:#eceae3;--mut:#a3a9b6;--card:#20242d;--line:#3a4050;--u:#d79d2f;--t:#5b9be6;--p:#4fa36d;--ok:#6fd098;--ko:#f08a79;--acc:#8fb4f0}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:clamp(16px,1.6vw,22px)}
+main{max-width:1100px;margin:0 auto;padding:16px}
+h1{margin:0 0 4px;font-size:1.6em}
+p.sub{margin:0 0 14px;color:var(--mut)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+.lab{font-weight:600;margin:10px 0 6px;display:flex;gap:10px;align-items:baseline}
+.lab small{color:var(--mut);font-weight:400}
+.stage{position:relative;--U:45%}
+.row{height:clamp(38px,6vw,56px);display:flex;border-radius:6px;overflow:hidden}
+.unit{width:var(--U);height:100%;display:flex;background:var(--u)}
+.cap{margin-top:6px;color:var(--mut);font-size:.9em}
+.eqlab{margin:10px 0 3px;font-size:1.05em}
+.ep{flex:1;border-left:2px solid var(--card)}
+.ep:first-child{border-left:0}
+.eqsum{margin-top:14px;font-size:1.3em}
+.unit i{flex:1;border-left:2px solid rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;color:#fff;font-size:.75em}
+.unit i.hl{cursor:pointer;border-left:0;box-shadow:inset 0 0 0 3px var(--card)}
+.unit i:first-child{border-left:0}
+.target{background:var(--t);color:#fff;align-items:center;padding-left:10px;font-weight:700}
+.pieces{height:clamp(38px,6vw,56px);display:flex;min-height:38px}
+.pieces b{background:var(--p);border:2px solid var(--card);border-radius:6px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:.72em;overflow:hidden;flex:none}
+.guide{position:absolute;top:0;bottom:0;border-left:3px dashed var(--ko);pointer-events:none}
+.guide span{position:absolute;top:-4px;left:6px;color:var(--ko);font-size:.75em;white-space:nowrap}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{font:inherit;border:2px solid var(--line);background:var(--card);color:var(--fg);border-radius:10px;padding:8px 14px;cursor:pointer}
+button:hover{border-color:var(--acc)}
+button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+button.big{font-weight:700;border-color:var(--p)}
+.fr{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;line-height:1.1;margin:0 .15em;font-weight:700}
+.fr span:first-child{border-bottom:2px solid currentColor;padding:0 .2em}
+.res{font-size:1.5em;min-height:3.2em}
+.msg{font-weight:700;margin-top:6px}
+.msg.ok{color:var(--ok)}.msg.ko{color:var(--ko)}
+.hint{color:var(--mut);font-size:.85em}
+</style>
+</head>
+<body>
+<main>
+<h1>Mesurer avec des fractions</h1>
+<p class="sub">Choisis une unité fractionnaire : elle s’illumine dans l’unité u. Reporte-la sur la longueur bleue, avec des dénominateurs différents si tu veux.</p>
+
+<div class="card">
+  <div class="stage" id="stage">
+    <div class="lab">Unité u <small>(= 1)</small></div>
+    <div class="row"><div class="unit" id="unit"></div></div>
+    <div class="cap" id="ucap"></div>
+    <div class="lab">Longueur à mesurer</div>
+    <div class="row target" id="target"><span id="tlab"></span></div>
+    <div class="lab">Ma mesure <small id="plab"></small></div>
+    <div class="pieces" id="pieces"></div>
+    <div class="guide" id="guide"><span>fin de la longueur</span></div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="lab">1. Choisis une unité fractionnaire (tu peux en changer en cours de mesure)</div>
+  <div class="ctl" id="dens"></div>
+  <div class="lab">2. Reporte-la</div>
+  <div class="ctl">
+    <button class="big" id="add">+ Reporter cette unité</button>
+    <button id="rem">− Retirer</button>
+    <button id="reset">Recommencer</button>
+    <button id="next">Nouvelle longueur</button>
+    <button id="show">Montrer la réponse</button>
+    <button id="eq">Fractions équivalentes</button>
+  </div>
+</div>
+
+<div class="card" id="eqcard" hidden><div id="eqbody"></div></div>
+
+<div class="card res">
+  <div id="res"></div>
+  <div class="msg" id="msg"></div>
+</div>
+</main>
+<script>
+var DENS=[1,2,3,4,5,6,8,10], COL={1:'#6d4c41',2:'#2e9b5f',3:'#d9604c',4:'#7e57c2',5:'#1e8fa3',6:'#c2437f',8:'#5f7a1f',10:'#a8602a'};
+var d=2, P=[], T=null, reveal=false, eqOn=false;
+var $=function(i){return document.getElementById(i)};
+function fr(a,b){return '<span class="fr"><span>'+a+'</span><span>'+b+'</span></span>'}
+function fv(a,b){return b===1?String(a):fr(a,b)}
+function gcd(a,b){return b?gcd(b,a%b):a}
+function lcm(a,b){return a/gcd(a,b)*b}
+function total(){var L=1;P.forEach(function(x){L=lcm(L,x)});var S=0;P.forEach(function(x){S+=L/x});return {S:S,L:L}}
+function newTarget(){
+  var den=DENS[1+Math.floor(Math.random()*(DENS.length-1))];
+  var num=1+Math.floor(Math.random()*(2*den-1));
+  if(num===den)num+=1;
+  T={num:num,den:den};P=[];reveal=false;
+  $('show').textContent='Montrer la réponse';
+  render();
+}
+function buildDens(){
+  var box=$('dens');box.innerHTML='';
+  DENS.forEach(function(x){
+    var b=document.createElement('button');
+    b.innerHTML=fr(1,x);
+    if(x===d){b.className='on';b.style.background=COL[x];b.style.borderColor=COL[x]}
+    b.onclick=function(){d=x;buildDens();render()};
+    box.appendChild(b);
+  });
+}
+function add(){
+  var v=1/d;P.forEach(function(x){v+=1/x});
+  if(v>2.2)return;
+  P.push(d);render();
+}
+function render(){
+  var u=$('unit');u.innerHTML='';
+  for(var i=0;i<d;i++){
+    var c=document.createElement('i');
+    if(i===0){c.className='hl';c.style.background=COL[d];c.innerHTML=d>8?'':fr(1,d);c.title='Reporter cette unité';c.onclick=add}
+    u.appendChild(c);
+  }
+  $('ucap').innerHTML='L’unité u est partagée en '+d+' parts égales : chaque part (en couleur) est '+fr(1,d)+' de u.';
+  var tl=T.num/T.den;
+  $('target').style.width='calc(var(--U) * '+tl+')';
+  $('tlab').innerHTML=reveal?('= '+fr(T.num,T.den)+' de u'):'';
+  var p=$('pieces');p.innerHTML='';
+  P.forEach(function(x){
+    var b=document.createElement('b');
+    b.style.width='calc(var(--U) / '+x+')';
+    b.style.background=COL[x];
+    b.innerHTML=x>8?'':fr(1,x);
+    p.appendChild(b);
+  });
+  $('plab').textContent=P.length?('('+P.length+' morceau'+(P.length>1?'x':'')+')'):'';
+  $('guide').style.left='calc(var(--U) * '+tl+')';
+  var h='',m=$('msg');m.className='msg';m.textContent='';
+  if(!P.length){h='Choisis une unité '+fr(1,d)+' (elle apparaît dans u), puis reporte-la.'}
+  else{
+    var t=total(),S=t.S,L=t.L;
+    h=P.map(function(x){return fr(1,x)}).join(' + ');
+    if(P.length>1){
+      if(P.some(function(x){return x!==P[0]}))h+=' = '+P.map(function(x){return fr(L/x,L)}).join(' + ');
+      h+=' = '+fr(S,L);
+    }
+    var g=gcd(S,L),rn=S/g,rd=L/g;
+    if(P.length>1&&g>1)h+=' = '+fv(rn,rd);
+    if(rd>1&&rn>rd){var q=Math.floor(rn/rd),r=rn%rd;h+=' = '+q+(r?' + '+fr(r,rd):'')+' <span class="hint">(en unités u)</span>'}
+    var a=S*T.den,b2=T.num*L;
+    if(a===b2){m.className='msg ok';m.textContent='Pile ! Ta mesure est exacte.'}
+    else if(a<b2){m.className='msg ko';m.textContent='Trop court : continue de reporter.'}
+    else{m.className='msg ko';m.textContent='Trop long : ça dépasse la longueur.'}
+  }
+  $('res').innerHTML=h;
+  renderEq();
+}
+function renderEq(){
+  var card=$('eqcard');card.hidden=!eqOn;if(!eqOn)return;
+  var box=$('eqbody');
+  if(!P.length){box.innerHTML='<p class="hint">Reporte d’abord une ou plusieurs unités : on cherchera les écritures équivalentes de ta mesure.</p>';return}
+  var t=total(),g=gcd(t.S,t.L),rn=t.S/g,rd=t.L/g,val=rn/rd;
+  var eqs=[];
+  DENS.forEach(function(den){if(den%rd===0)eqs.push({k:rn*(den/rd),den:den})});
+  var h='<div class="lab">Ta mesure vaut '+fv(rn,rd)+' de u : voici les écritures équivalentes</div><div class="stage">';
+  h+='<div class="row"><div class="unit"><i>u = 1</i></div></div>';
+  eqs.forEach(function(e){
+    h+='<div class="eqlab">'+fr(e.k,e.den)+'</div><div class="row" style="height:32px;width:calc(var(--U) * '+val+')">';
+    for(var i=0;i<e.k;i++)h+='<b class="ep" style="background:'+COL[e.den]+'"></b>';
+    h+='</div>';
+  });
+  h+='<div class="guide" style="left:calc(var(--U) * '+val+')"></div></div>';
+  h+='<div class="eqsum">'+eqs.map(function(e){return fv(e.k,e.den)}).join(' = ')+'</div>';
+  if(eqs.length<2)h+='<p class="hint">Avec les dénominateurs proposés, il n’y a pas d’autre écriture.</p>';
+  box.innerHTML=h;
+}
+$('eq').onclick=function(){eqOn=!eqOn;this.textContent=eqOn?'Cacher les fractions équivalentes':'Fractions équivalentes';renderEq()};
+$('add').onclick=add;
+$('rem').onclick=function(){if(P.length){P.pop();render()}};
+$('reset').onclick=function(){P=[];render()};
+$('next').onclick=newTarget;
+$('show').onclick=function(){reveal=!reveal;this.textContent=reveal?'Cacher la réponse':'Montrer la réponse';render()};
+buildDens();newTarget();
+</script>
+</body>
+</html>

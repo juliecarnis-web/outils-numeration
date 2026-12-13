@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Tableau de numération</title>
+<meta name="claude:search" content="Tableau de numération interactif avec des colonnes au choix, des centaines de milliers aux millièmes (nombres décimaux). On ajoute des jetons, on regroupe ou dégroupe par 10 en les glissant, on affiche le nombre représenté, et un mode défi cache les jetons pour que les élèves trouvent le nombre. Utile en classe, au vidéoprojecteur, comme un abaque ou un tableau de position.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;800&display=swap">
+<style>
+:root{
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+  --bg:#f3f6fa; --panel:#ffffff; --ink:#1d2733; --muted:#5d6b7a; --line:#d5dde6;
+  --c:#d8453b; --d:#2b72d6; --u:#2e9a57;
+  --glow:rgba(29,39,51,.12);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#141a22; --panel:#1e2630; --ink:#eef2f6; --muted:#9aa8b8; --line:#34414f; --glow:rgba(0,0,0,.4);
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#141a22; --panel:#1e2630; --ink:#eef2f6; --muted:#9aa8b8; --line:#34414f; --glow:rgba(0,0,0,.4);
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Nunito",system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh}
+main{max-width:1200px;margin:0 auto;padding:20px 16px 32px}
+h1{font-size:clamp(1.4rem,3vw,2rem);font-weight:800;margin:0 0 4px}
+.sub{margin:0 0 18px;color:var(--muted);font-size:1rem}
+.range{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 14px}
+.range label{font-weight:800;display:flex;gap:8px;align-items:center}
+select{font:inherit;font-weight:800;padding:8px;border:2px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);min-height:44px}
+select:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.board{display:grid;gap:12px;overflow-x:auto;padding:4px}
+.col{background:var(--panel);border:2px solid var(--line);border-radius:14px;display:flex;flex-direction:column;min-height:420px;transition:border-color .15s, box-shadow .15s}
+.col.over{border-color:var(--accent);box-shadow:0 0 0 4px var(--glow)}
+.col header{background:var(--accent);color:#fff;border-radius:11px 11px 0 0;padding:10px 6px;text-align:center}
+.col header b{display:block;font-size:clamp(1rem,2.2vw,1.35rem);font-weight:800;overflow-wrap:anywhere}
+.board.dense header b{font-size:.85rem}
+.col header span{font-size:.95rem;opacity:.9}
+.tokens{flex:1;display:grid;grid-template-columns:repeat(auto-fill,minmax(56px,1fr));gap:8px;align-content:start;padding:12px 10px}
+.tok{aspect-ratio:1;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;white-space:nowrap;font-weight:800;font-size:clamp(.8rem,1.6vw,1.1rem);box-shadow:inset 0 -4px 0 rgba(0,0,0,.2),0 2px 4px var(--glow);animation:pop .18s ease-out}
+.tok.sm{font-size:.62rem}
+.tok.grp{outline:3px solid var(--ink);outline-offset:2px}
+@keyframes pop{from{transform:scale(.4);opacity:0}to{transform:scale(1);opacity:1}}
+.count{text-align:center;color:var(--muted);font-size:.95rem;padding:0 8px 10px}
+.actions{display:flex;gap:8px;padding:10px}
+button{font:inherit;font-weight:800;cursor:pointer;border:2px solid var(--line);background:var(--panel);color:var(--ink);border-radius:10px;padding:10px 12px;min-height:44px}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+button:disabled{opacity:.4;cursor:not-allowed}
+.add{flex:1;background:var(--accent);border-color:var(--accent);color:#fff;font-size:1.1rem}
+.rem{width:52px}
+.pack{margin:0 10px 10px;padding:10px;border:2px dashed var(--ink);border-radius:12px;display:none;flex-direction:column;gap:8px;align-items:center;background:var(--bg)}
+.pack.on{display:flex}
+.grab{touch-action:none;user-select:none;cursor:grab;background:var(--ink);color:var(--bg);border-radius:999px;padding:10px 16px;font-weight:800;text-align:center;width:100%}
+.grab:active{cursor:grabbing}
+.pack small{color:var(--muted);text-align:center}
+.ghost{position:fixed;z-index:50;pointer-events:none;background:var(--ink);color:var(--bg);font-weight:800;padding:10px 16px;border-radius:999px;transform:translate(-50%,-50%);box-shadow:0 6px 16px var(--glow)}
+.bar{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.bar .main,button.main{background:var(--ink);color:var(--bg);border-color:var(--ink);font-size:1.1rem;padding:12px 20px}
+.result{margin-top:16px;background:var(--panel);border:2px solid var(--line);border-radius:14px;padding:16px 20px;display:none}
+.result.on{display:block}
+.num{font-size:clamp(2.2rem,8vw,4.5rem);font-weight:800;line-height:1.1}
+.dec{color:var(--muted);font-size:clamp(.95rem,2vw,1.2rem);margin-top:6px}
+.numin{width:3.2em;font:inherit;font-weight:800;font-size:1.4rem;text-align:center;border:2px solid var(--accent);border-radius:8px;padding:4px;background:var(--bg);color:var(--ink)}
+.numin:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.count label{display:inline-flex;align-items:center;gap:8px}
+body.defi #board,body.defi #result,body.defi .bar button:not(#defiBtn){display:none!important}
+.dtools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:16px}
+.dtools label{font-weight:800;font-size:1.2rem}
+#ans{width:6.5em;font:inherit;font-weight:800;font-size:1.6rem;text-align:center;border:2px solid var(--ink);border-radius:10px;padding:6px;background:var(--panel);color:var(--ink)}
+#ans:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.fb{margin-top:14px;font-size:clamp(1.2rem,3vw,1.8rem);font-weight:800;min-height:1.5em}
+.fb.ok{color:var(--u)}
+.fb.no{color:var(--c)}
+.hid{flex:1;display:grid;place-items:center;font-size:3rem;color:var(--muted);font-weight:800;padding:20px}
+.levels{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px}
+.lvl[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+@media (max-width:640px){
+  .board{gap:6px}
+  .col header span{display:none}
+  .tokens{grid-template-columns:repeat(auto-fill,minmax(34px,1fr));gap:5px;padding:8px 5px}
+  .tok{font-size:.62rem}
+  .actions{padding:6px;gap:4px}
+  .rem{width:38px;padding:6px}
+  .pack{margin:0 5px 8px;padding:6px}
+  .grab{padding:8px 4px;font-size:.8rem}
+  .pack small{display:none}
+}
+@media (prefers-reduced-motion: reduce){.tok{animation:none}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Tableau de numération</h1>
+  <p class="sub">Choisissez les colonnes, puis ajoutez des jetons. À 10 jetons ou plus, glissez le paquet de 10 vers la gauche. Pour l’inverse, glissez 1 jeton vers la colonne de droite.</p>
+  <div class="range">
+    <label>De la colonne <select id="selLo"></select></label>
+    <label>à la colonne <select id="selHi"></select></label>
+  </div>
+  <div class="board" id="board"></div>
+  <div class="bar">
+    <button class="main" id="show">Afficher le nombre</button>
+    <button id="defiBtn">Mode défi</button>
+    <button id="entry" aria-pressed="false">Saisir en chiffres</button>
+    <button id="reset">Tout effacer</button>
+  </div>
+  <div class="result" id="result" aria-live="polite">
+    <div class="num" id="num"></div>
+    <div class="dec" id="dec"></div>
+  </div>
+  <section id="defi" hidden>
+    <p class="sub">Écrivez le nombre de jetons de chaque colonne : les jetons restent cachés. Les élèves cherchent le nombre représenté.</p>
+    <div class="levels" role="group" aria-label="Niveau du défi">
+      <button class="lvl" data-level="facile" aria-pressed="true">Facile : 9 jetons ou moins par colonne</button>
+      <button class="lvl" data-level="difficile" aria-pressed="false">Difficile : plus de 9 jetons par colonne</button>
+    </div>
+    <div class="board" id="dboard"></div>
+    <div class="dtools">
+      <label for="ans">Le nombre est :</label>
+      <input id="ans" type="text" inputmode="decimal" maxlength="12" autocomplete="off">
+      <button class="main" id="check">Vérifier</button>
+      <button id="reveal">Montrer les jetons</button>
+      <button id="dnum">Afficher le nombre</button>
+      <button id="rand">Défi au hasard</button>
+      <button id="dclear">Tout effacer</button>
+    </div>
+    <div class="fb" id="fb" aria-live="polite"></div>
+    <div class="num" id="dres" style="margin-top:8px" hidden aria-live="polite"></div>
+  </section>
+</main>
+<script>
+(function(){
+  var NAMES=["Centaines de milliers","Dizaines de milliers","Milliers","Centaines","Dizaines","Unités","Dixièmes","Centièmes","Millièmes"];
+  var LAB=["100\u00a0000","10\u00a0000","1\u00a0000","100","10","1","0,1","0,01","0,001"];
+  var T=[1e8,1e7,1e6,1e5,1e4,1e3,100,10,1];
+  var COLORS=["#a1317e","#8a3fc4","#6a4fd0","var(--c)","var(--d)","var(--u)","#b45f06","#0f7d7d","#7a5230"];
+  var MAXT=30,lo=2,hi=5;
+  function z(){return [0,0,0,0,0,0,0,0,0];}
+  var counts=z(),dc=z(),shown=false,entry=false,revealed=false,defiOn=false,level="facile";
+  function $(id){return document.getElementById(id);}
+  var board=$("board"),dboard=$("dboard"),mainEl=document.querySelector("main");
+  var resultEl=$("result"),showBtn=$("show"),defi=$("defi"),fb=$("fb"),ans=$("ans");
+  var defiBtn=$("defiBtn"),revealBtn=$("reveal"),selLo=$("selLo"),selHi=$("selHi");
+
+  function fmt(t){
+    var s=Math.floor(t/1000).toLocaleString("fr-FR"),f=t%1000;
+    if(f)s+=","+String(f).padStart(3,"0").replace(/0+$/,"");
+    return s;
+  }
+  function sum(a){var t=0;for(var i=lo;i<=hi;i++)t+=a[i]*T[i];return t;}
+  function setFb(m,c){fb.textContent=m;fb.className="fb"+(c?" "+c:"");}
+
+  function colHTML(i,m){
+    var D=m==="d",a=D?dc:counts,n=a[i],tk=!D||revealed,h="";
+    h+='<header><b>'+NAMES[i]+'</b><span>1 jeton = '+LAB[i]+'</span></header>';
+    if(tk){
+      h+='<div class="tokens">';
+      for(var k=0;k<n;k++)h+='<div class="tok'+(LAB[i].length>5?' sm':'')+(n>=10&&k<10?' grp':'')+'">'+LAB[i]+'</div>';
+      h+='</div>';
+    }else h+='<div class="hid" aria-hidden="true">?</div>';
+    if(D||entry){
+      h+='<div class="count"><label>Jetons : <input class="numin" type="text" inputmode="numeric" maxlength="'+(D&&level==="facile"?1:2)+'" autocomplete="off" value="'+n+'" data-i="'+i+'" data-m="'+m+'" aria-label="Nombre de jetons, colonne '+NAMES[i].toLowerCase()+'"></label></div>';
+    }else h+='<div class="count">'+n+(n>1?' jetons':' jeton')+'</div>';
+    if(tk){
+      h+='<div class="pack'+(n>=10&&i>lo?' on':'')+'"><div class="grab" data-i="'+i+'" role="button" tabindex="0" aria-label="Paquet de 10 jetons à glisser vers la colonne de gauche">Paquet de 10</div><small>Glissez vers la gauche, ou touchez pour regrouper</small></div>';
+      h+='<div class="pack'+(n>=1&&i<hi&&a[i+1]+10<=MAXT?' on':'')+'"><div class="grab" data-i="'+i+'" data-dir="1" role="button" tabindex="0" aria-label="Échanger 1 jeton contre 10 jetons dans la colonne de droite">1 jeton → 10</div><small>Glissez vers la droite, ou touchez pour dégrouper</small></div>';
+    }
+    if(!D)h+='<div class="actions"><button class="rem" data-rem="'+i+'" aria-label="Retirer un jeton '+NAMES[i].toLowerCase()+'"'+(n===0?' disabled':'')+'>−</button><button class="add" data-add="'+i+'"'+(n>=MAXT?' disabled':'')+'>+ Jeton</button></div>';
+    return h;
+  }
+
+  function draw(){
+    var n=hi-lo+1;
+    [[board,"m"],[dboard,"d"]].forEach(function(p){
+      var el=p[0];
+      el.innerHTML="";
+      el.style.gridTemplateColumns="repeat("+n+",minmax(80px,1fr))";
+      el.classList.toggle("dense",n>6);
+      for(var i=lo;i<=hi;i++){
+        var c=document.createElement("section");
+        c.className="col";c.dataset.i=i;
+        c.style.setProperty("--accent",COLORS[i]);
+        c.innerHTML=colHTML(i,p[1]);
+        el.appendChild(c);
+      }
+    });
+    updateResult();updateD();
+  }
+
+  function updateResult(){
+    resultEl.classList.toggle("on",shown);
+    showBtn.textContent=shown?"Masquer le nombre":"Afficher le nombre";
+    if(!shown)return;
+    $("num").textContent=fmt(sum(counts));
+    var p=[];
+    for(var i=lo;i<=hi;i++)if(counts[i]>0)p.push(counts[i]+" × "+LAB[i]);
+    $("dec").textContent=p.length?p.join(" + "):"Aucun jeton pour l’instant.";
+  }
+
+  function regroup(i){
+    var A=defiOn?dc:counts;
+    if(i<=lo||A[i]<10||A[i-1]>=MAXT)return;
+    A[i]-=10;A[i-1]+=1;draw();
+  }
+  function ungroup(i){
+    var A=defiOn?dc:counts;
+    if(i>=hi||A[i]<1||A[i+1]+10>MAXT)return;
+    A[i]-=1;A[i+1]+=10;draw();
+  }
+  function act(i,dir){if(dir===1)ungroup(i);else regroup(i);}
+
+  mainEl.addEventListener("click",function(e){
+    var b=e.target.closest("button");
+    if(!b)return;
+    if(b.dataset.add!==undefined){var a=+b.dataset.add;if(counts[a]<MAXT){counts[a]++;draw();}}
+    if(b.dataset.rem!==undefined){var r=+b.dataset.rem;if(counts[r]>0){counts[r]--;draw();}}
+  });
+  mainEl.addEventListener("keydown",function(e){
+    var g=e.target.closest(".grab");
+    if(g&&(e.key==="Enter"||e.key===" ")){e.preventDefault();act(+g.dataset.i,g.dataset.dir?1:-1);}
+  });
+  mainEl.addEventListener("input",function(e){
+    var inp=e.target.closest(".numin");
+    if(!inp)return;
+    var i=+inp.dataset.i,m=inp.dataset.m,D=m==="d",a=D?dc:counts;
+    var mx=D&&level==="facile"?9:MAXT,v=parseInt(inp.value,10);
+    if(isNaN(v)||v<0)v=0;
+    if(v>mx)v=mx;
+    a[i]=v;
+    if(D)setFb("");
+    draw();
+    var ni=mainEl.querySelector('.numin[data-i="'+i+'"][data-m="'+m+'"]');
+    if(ni){ni.focus();var L=ni.value.length;ni.setSelectionRange(L,L);}
+  });
+
+  // Glisser-déposer : paquet de 10 (vers la gauche) ou 1 jeton (vers la droite)
+  var drag=null;
+  mainEl.addEventListener("pointerdown",function(e){
+    var g=e.target.closest(".grab");
+    if(!g)return;
+    e.preventDefault();
+    var gh=document.createElement("div");
+    gh.className="ghost";gh.textContent=g.dataset.dir?"1 jeton":"10 jetons";
+    gh.style.left=e.clientX+"px";gh.style.top=e.clientY+"px";
+    drag={i:+g.dataset.i,dir:g.dataset.dir?1:-1,ghost:gh,moved:false,sx:e.clientX,sy:e.clientY};
+    try{g.setPointerCapture(e.pointerId);}catch(_){}
+  });
+  function overCol(x,y){var el=document.elementFromPoint(x,y);return el?el.closest(".col"):null;}
+  function clearOver(){mainEl.querySelectorAll(".col.over").forEach(function(c){c.classList.remove("over");});}
+  mainEl.addEventListener("pointermove",function(e){
+    if(!drag)return;
+    if(!drag.moved&&Math.abs(e.clientX-drag.sx)+Math.abs(e.clientY-drag.sy)>6){
+      drag.moved=true;document.body.appendChild(drag.ghost);
+    }
+    if(drag.moved){
+      drag.ghost.style.left=e.clientX+"px";drag.ghost.style.top=e.clientY+"px";
+      clearOver();
+      var c=overCol(e.clientX,e.clientY);
+      if(c&&+c.dataset.i===drag.i+drag.dir)c.classList.add("over");
+    }
+  });
+  function end(e,cancel){
+    if(!drag)return;
+    var d=drag;drag=null;
+    if(d.ghost.parentNode)d.ghost.parentNode.removeChild(d.ghost);
+    clearOver();
+    if(cancel)return;
+    if(!d.moved){act(d.i,d.dir);return;}
+    var c=overCol(e.clientX,e.clientY);
+    if(c&&+c.dataset.i===d.i+d.dir)act(d.i,d.dir);
+  }
+  mainEl.addEventListener("pointerup",function(e){end(e,false);});
+  mainEl.addEventListener("pointercancel",function(e){end(e,true);});
+
+  // Boutons du tableau principal
+  showBtn.addEventListener("click",function(){shown=!shown;updateResult();});
+  $("reset").addEventListener("click",function(){counts=z();draw();});
+  $("entry").addEventListener("click",function(){
+    entry=!entry;
+    this.setAttribute("aria-pressed",entry?"true":"false");
+    this.textContent=entry?"Revenir aux boutons":"Saisir en chiffres";
+    draw();
+  });
+
+  // Choix des colonnes affichées
+  var opts=NAMES.map(function(n,i){return '<option value="'+i+'">'+n+'</option>';}).join("");
+  selLo.innerHTML=opts;selHi.innerHTML=opts;
+  function applyRange(){
+    selLo.value=lo;selHi.value=hi;
+    for(var i=0;i<9;i++)if(i<lo||i>hi){counts[i]=0;dc[i]=0;}
+    ans.value="";setFb("");
+    draw();
+  }
+  selLo.addEventListener("change",function(){lo=+selLo.value;if(hi<lo)hi=lo;applyRange();});
+  selHi.addEventListener("change",function(){hi=+selHi.value;if(lo>hi)lo=hi;applyRange();});
+
+  // Mode défi
+  function resetDefi(arr){
+    dc=arr;revealed=false;dshown=false;ans.value="";setFb("");
+    revealBtn.textContent="Montrer les jetons";
+    draw();
+  }
+  var dshown=false;
+  function updateD(){
+    var el=$("dres");
+    el.hidden=!dshown;
+    el.textContent=dshown?fmt(sum(dc)):"";
+    $("dnum").textContent=dshown?"Masquer le nombre":"Afficher le nombre";
+  }
+  $("dnum").addEventListener("click",function(){dshown=!dshown;updateD();});
+  function check(){
+    if(ans.value===""){setFb("Écris d’abord un nombre.","no");return;}
+    var v=Math.round(parseFloat(ans.value.replace(",","."))*1000);
+    if(v===sum(dc))setFb("Bravo ! C’est le bon nombre.","ok");
+    else setFb("Ce n’est pas le bon nombre. Essaie encore.","no");
+  }
+  ans.addEventListener("input",function(){ans.value=ans.value.replace(/[^\d,.]/g,"").replace(".",",");setFb("");});
+  ans.addEventListener("keydown",function(e){if(e.key==="Enter")check();});
+  $("check").addEventListener("click",check);
+  revealBtn.addEventListener("click",function(){
+    revealed=!revealed;
+    revealBtn.textContent=revealed?"Cacher les jetons":"Montrer les jetons";
+    setFb("");
+    draw();
+  });
+  $("rand").addEventListener("click",function(){
+    var a=z();
+    for(var i=lo;i<=hi;i++)a[i]=level==="facile"?Math.floor(Math.random()*10):10+Math.floor(Math.random()*10);
+    resetDefi(a);
+  });
+  $("dclear").addEventListener("click",function(){resetDefi(z());});
+  var lvlBtns=document.querySelectorAll(".lvl");
+  lvlBtns.forEach(function(b){
+    b.addEventListener("click",function(){
+      level=b.dataset.level;
+      lvlBtns.forEach(function(x){x.setAttribute("aria-pressed",x===b?"true":"false");});
+      if(level==="facile")for(var q=0;q<9;q++)if(dc[q]>9)dc[q]=9;
+      ans.value="";setFb("");
+      draw();
+    });
+  });
+  defiBtn.addEventListener("click",function(){
+    defiOn=!defiOn;
+    document.body.classList.toggle("defi",defiOn);
+    defi.hidden=!defiOn;
+    defiBtn.textContent=defiOn?"Quitter le mode défi":"Mode défi";
+  });
+
+  selLo.value=lo;selHi.value=hi;
+  draw();
+})();
+</script>
+</body>
+</html>
